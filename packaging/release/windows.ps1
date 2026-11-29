@@ -22,13 +22,24 @@ if (-not (Test-Path $compiler)) {
 }
 & $compiler "/DVersion=$env:VERSION" "/DArchitecture=$env:SETUP_ARCH" "/DAssetArchitecture=$env:ARCH" "/DStage=$stage" "/O$out" 'packaging/release/Calendar.iss'
 
-$env:QT_QUICK_BACKEND = 'software'
+$env:QT_FORCE_STDERR_LOGGING = '1'
+foreach ($variable in @('QT_PLUGIN_PATH', 'QT_QPA_PLATFORM_PLUGIN_PATH', 'QML_IMPORT_PATH', 'QML2_IMPORT_PATH')) {
+    Remove-Item -Path "Env:$variable" -ErrorAction SilentlyContinue
+}
 $env:PATH = "$env:SystemRoot\System32;$env:SystemRoot"
 $install = Join-Path $env:RUNNER_TEMP 'calendar-installed'
 $p = Start-Process "$out/$asset-setup.exe" -ArgumentList @('/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', "/DIR=$install") -PassThru -Wait
 if ($p.ExitCode -ne 0) { throw "Installer failed with exit code $($p.ExitCode)" }
 foreach ($folder in @($stage, $install)) {
-    $p = Start-Process "$folder/CalendarApp.exe" -ArgumentList '--smoke-test' -PassThru
+    $started = Get-Date
+    Write-Host "Testing $folder"
+    $log = Join-Path $env:RUNNER_TEMP 'calendar-startup.log'
+    $p = Start-Process "$folder/CalendarApp.exe" -WorkingDirectory $folder -ArgumentList '--smoke-test' -RedirectStandardError $log -PassThru
     if (-not $p.WaitForExit(30000)) { $p.Kill(); throw 'Calendar startup timed out' }
-    if ($p.ExitCode -ne 0) { throw "Calendar startup failed with exit code $($p.ExitCode)" }
+    if (Test-Path $log) { Get-Content $log }
+    if ($p.ExitCode -ne 0) {
+        Get-WinEvent -FilterHashtable @{LogName='Application'; Id=1000; StartTime=$started} -ErrorAction SilentlyContinue |
+            Select-Object -First 3 -ExpandProperty Message
+        throw "Calendar startup failed with exit code $($p.ExitCode)"
+    }
 }

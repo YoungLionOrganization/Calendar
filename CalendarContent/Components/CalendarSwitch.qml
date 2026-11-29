@@ -15,6 +15,16 @@ Switch {
     palette.windowText: enabled ? Constants.textPrimary : Constants.textDisabled
     palette.buttonText: enabled ? Constants.textPrimary : Constants.textDisabled
 
+    contentItem: Text {
+        text: control.text
+        font: control.font
+        color: control.palette.windowText
+        leftPadding: control.mirrored ? 0 : control.indicator.width + control.spacing
+        rightPadding: control.mirrored ? control.indicator.width + control.spacing : 0
+        wrapMode: Text.Wrap
+        verticalAlignment: Text.AlignVCenter
+    }
+
     indicator: Rectangle {
         x: control.mirrored ? control.width - control.rightPadding - width : control.leftPadding
         y: (control.height - height) / 2

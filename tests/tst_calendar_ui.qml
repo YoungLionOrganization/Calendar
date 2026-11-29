@@ -69,5 +69,25 @@ Item {
             calendar.pageMode = "settings";
             wait(100);
         }
+
+        function test_settingsFitAtLargeTextSize() {
+            const oldLanguage = Qt.uiLanguage;
+            const oldScale = Constants.uiScale;
+            window.width = 320;
+            Constants.uiScale = 1.5;
+            Qt.uiLanguage = "tr_TR";
+            calendar.pageMode = "settings";
+            tryVerify(() => !!findChild(calendar, "settingsForm"));
+            const form = findChild(calendar, "settingsForm");
+            wait(50);
+            for (const control of form.children) {
+                if (control.visible)
+                    verify(control.x + control.width <= form.width + 1, String(control));
+            }
+            Constants.uiScale = oldScale;
+            Qt.uiLanguage = oldLanguage;
+            window.width = 1000;
+            calendar.pageMode = "";
+        }
     }
 }

@@ -81,7 +81,10 @@ int main(int argc, char *argv[])
             qCritical("Calendar SQLite: %s", qPrintable(backend.error()));
             return 1;
         }
-        QTimer::singleShot(250, app.get(), [] { QCoreApplication::exit(0); });
+        QTimer::singleShot(250, app.get(), [] {
+            qInfo("Calendar startup check passed");
+            QCoreApplication::exit(0);
+        });
         return QCoreApplication::exec();
     }
     platform.reschedule();
