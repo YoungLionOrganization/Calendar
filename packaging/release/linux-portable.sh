@@ -13,13 +13,14 @@ export PATH="$tools:$QT_ROOT_DIR/bin:$PATH"
 export LINUXDEPLOY_PLUGIN_QT="$tools/linuxdeploy-plugin-qt"
 export APPIMAGE_EXTRACT_AND_RUN=1 QML_SOURCES_PATHS="$PWD/CalendarContent:$PWD/Calendar" QMAKE="$QT_ROOT_DIR/bin/qmake"
 export QML_MODULES_PATHS="$PWD"
-# Calendar uses SQLite. The other Qt SQL drivers require separate client libraries.
-find "$QT_ROOT_DIR/plugins/sqldrivers" -maxdepth 1 -type f -name '*.so' ! -name libqsqlite.so \
-  -exec mv -t "$tools" {} +
 
 cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr
 cmake --build build --parallel 2
 ctest --test-dir build --output-on-failure
+# Calendar uses SQLite. Leave the other Qt SQL drivers available to CMake, then
+# move them away before deployment to avoid bundling separate client libraries.
+find "$QT_ROOT_DIR/plugins/sqldrivers" -maxdepth 1 -type f -name '*.so' ! -name libqsqlite.so \
+  -exec mv -t "$tools" {} +
 export DESTDIR="$PWD/YoungLionCalendar.AppDir"
 cmake --install build
 cp COPYING "$DESTDIR/"
