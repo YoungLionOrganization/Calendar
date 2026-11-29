@@ -1,3 +1,9 @@
+younglion-calendar (0.2.2) unstable; urgency=medium
+
+  * Expand release packages and customize the calendar grid.
+
+ -- YoungLion Calendar contributors <calendar@localhost>  Sun, 29 Nov 2026 00:00:00 +0400
+
 younglion-calendar (0.2.1) unstable; urgency=medium
 
   * Fix release packaging and zoned iCalendar recurrence dates.

@@ -1,27 +1,26 @@
 # Android
 
-Android APKs target arm64 phones and tablets with Android 9 or newer. Choose a version with an Android arm64 asset on [GitHub Releases](https://github.com/YoungLionOrganization/Calendar/releases). Open it on the device and allow installation from the file manager or browser if Android prompts you.
+Choose an APK from [GitHub Releases](https://github.com/YoungLionOrganization/Calendar/releases/latest). Calendar requires Android 9 or later.
 
-To install from a computer with USB debugging enabled, connect the device and use Android Platform Tools.
+| Asset suffix | Device |
+| --- | --- |
+| `android-arm64-v8a.apk` | Most current Android phones and tablets |
+| `android-armeabi-v7a.apk` | 32-bit ARM devices |
+| `android-x86_64.apk` | 64-bit Intel or AMD Android devices and emulators |
+| `android-x86.apk` | 32-bit Intel Android devices and emulators |
+| `android-universal.apk` | Contains all four ABIs |
+| `android-universal.aab` | Android App Bundle for store distribution |
+
+Check your device with `adb shell getprop ro.product.cpu.abilist`. Open the APK on the device or install it over USB.
 
 ```sh
-adb devices
-adb install -r younglion-calendar-0.2.0-android-arm64.apk
+adb install -r younglion-calendar-0.2.2-android-universal.apk
 ```
 
-APK updates require the same signing certificate as the installed build. The v0.2.0 APK uses a test certificate. If Android rejects an update because the signatures differ, export your local events before uninstalling the previous app.
+Calendar 0.2.2 uses a different certificate from the v0.2.0 test APK. To switch, export your calendars in the old app before uninstalling it. Install the new APK and import your iCalendar file. Android requires the release signing certificate to match for future in-place updates.
 
-In **Settings**, enable reminders and grant notification access. Allow exact alarms if you want precise scheduling and Android makes that setting available. **System calendars** lets you connect a calendar after granting Android Calendar Provider permissions.
+In **Settings**, enable reminders and grant notification access. If your device offers exact alarms, you can allow them for precise reminders. **System calendars** connects to calendars available through Android's Calendar Provider after you grant permission.
 
 ## Build from source
 
-Use the Qt for Android kit and matching desktop Qt tools, Java, Android SDK and NDK, and libical built for the target Android ABI. The [artifact workflow](../../.github/workflows/build-artifacts.yml) contains the dependency build commands. Set `ANDROID_SDK_ROOT` and `ANDROID_NDK_ROOT` before configuring.
-
-```sh
-/path/to/Qt/android_arm64_v8a/bin/qt-cmake -S . -B build-android -G Ninja \
-  -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=OFF -DANDROID_ABI=arm64-v8a \
-  -DLibIcal_DIR=/path/to/android/libical/lib/cmake/LibIcal
-cmake --build build-android --target apk
-```
-
-Sign a Release APK with Android `apksigner` before installing or distributing it. The CI workflow signs and verifies it when repository signing credentials are configured.
+Use Qt for Android with matching desktop tools, Java, the Android SDK and NDK, and libical for each ABI. The [Android build script](../../packaging/release/android-build.sh) installs the kits and builds the packages used in the release. The [release guide](../releasing.md) describes signing.

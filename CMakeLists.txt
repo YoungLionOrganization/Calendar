@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: GPL-3.0-only
 
 cmake_minimum_required(VERSION 3.21.1)
-project(CalendarApp VERSION 0.2.1 LANGUAGES CXX)
+project(CalendarApp VERSION 0.2.2 LANGUAGES CXX)
 
 option(BUILD_QDS_COMPONENTS "Build the bundled Qt Design Studio components" OFF)
 option(LINK_INSIGHT "Link the optional Qt Insight Tracker library" OFF)
@@ -13,6 +13,16 @@ set(QT_QML_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/qml")
 set(QML_IMPORT_PATH "${QT_QML_OUTPUT_DIRECTORY}" CACHE PATH "QML import path for Qt Creator" FORCE)
 
 qt_add_executable(${PROJECT_NAME})
+set_target_properties(${PROJECT_NAME} PROPERTIES WIN32_EXECUTABLE TRUE)
+if(APPLE)
+    set_target_properties(${PROJECT_NAME} PROPERTIES
+        MACOSX_BUNDLE TRUE
+        MACOSX_BUNDLE_BUNDLE_NAME "YoungLion Calendar"
+        MACOSX_BUNDLE_GUI_IDENTIFIER "xyz.younglion.Calendar"
+        MACOSX_BUNDLE_SHORT_VERSION_STRING "${PROJECT_VERSION}"
+        MACOSX_BUNDLE_BUNDLE_VERSION "${PROJECT_VERSION}"
+    )
+endif()
 target_link_libraries(${PROJECT_NAME} PRIVATE Qt6::QuickControls2)
 qt_add_resources(${PROJECT_NAME} configuration
     PREFIX "/"
@@ -58,6 +68,6 @@ if(ANDROID)
         QT_ANDROID_APP_NAME "YoungLion Calendar"
         QT_ANDROID_MIN_SDK_VERSION 28
         QT_ANDROID_VERSION_NAME "${PROJECT_VERSION}"
-        QT_ANDROID_VERSION_CODE 3
+        QT_ANDROID_VERSION_CODE 4
     )
 endif()

@@ -5,6 +5,7 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 import Calendar
+import "../Views" as Views
 import "../Components" as Common
 import "../Shared/I18n.js" as L
 
@@ -48,6 +49,49 @@ Common.PageShell {
                 onActivated: function (i) {
                     Constants.themeMode = ["system", "light", "dark"][i];
                 }
+            }
+            Label {
+                text: L.tr("Accent color", Qt.uiLanguage)
+                color: Constants.textSecondary
+            }
+            Common.CalendarComboBox {
+                Layout.fillWidth: true
+                Accessible.name: L.tr("Accent color", Qt.uiLanguage)
+                readonly property var accents: ["blue", "green", "violet", "rose", "teal", "amber"]
+                model: [L.tr("Blue", Qt.uiLanguage), L.tr("Green", Qt.uiLanguage), L.tr("Violet", Qt.uiLanguage),
+                        L.tr("Rose", Qt.uiLanguage), L.tr("Teal", Qt.uiLanguage), L.tr("Amber", Qt.uiLanguage)]
+                currentIndex: Math.max(0, accents.indexOf(root.preferences.accent))
+                onActivated: index => root.preferences.accent = accents[index]
+            }
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: Constants.spacingSm
+                Views.CalendarDayItem {
+                    Layout.preferredWidth: Constants.controlHeightMd
+                    Layout.preferredHeight: Constants.controlHeightMd
+                    day: 18
+                    today: true
+                    selected: true
+                    Accessible.ignored: true
+                }
+                Common.CalendarComboBox {
+                    Layout.fillWidth: true
+                    Accessible.name: L.tr("Today indicator", Qt.uiLanguage)
+                    readonly property var styles: ["badge", "outline"]
+                    model: [L.tr("Today badge", Qt.uiLanguage), L.tr("Today outline", Qt.uiLanguage)]
+                    currentIndex: Math.max(0, styles.indexOf(root.preferences.todayStyle))
+                    onActivated: index => root.preferences.todayStyle = styles[index]
+                }
+            }
+            Common.CalendarSwitch {
+                text: L.tr("Highlight non-working days", Qt.uiLanguage)
+                checked: root.preferences.highlightWeekends
+                onToggled: root.preferences.highlightWeekends = checked
+            }
+            Common.CalendarSwitch {
+                text: L.tr("Show dates from adjacent months", Qt.uiLanguage)
+                checked: root.preferences.showAdjacentDays
+                onToggled: root.preferences.showAdjacentDays = checked
             }
             Common.CalendarSwitch {
                 text: L.tr("High contrast", Qt.uiLanguage)
@@ -108,16 +152,6 @@ Common.PageShell {
                 text: L.tr("24-hour time", Qt.uiLanguage)
                 checked: root.preferences.use24HourClock
                 onToggled: root.preferences.use24HourClock = checked
-            }
-            Label {
-                text: L.tr("Accent color", Qt.uiLanguage)
-                color: Constants.textSecondary
-            }
-            Common.CalendarComboBox {
-                Layout.fillWidth: true
-                model: [L.tr("Blue", Qt.uiLanguage), L.tr("Green", Qt.uiLanguage), L.tr("Violet", Qt.uiLanguage)]
-                currentIndex: ["blue", "green", "violet"].indexOf(root.preferences.accent)
-                onActivated: index => root.preferences.accent = ["blue", "green", "violet"][index]
             }
             Common.SectionLabel { text: L.tr("Local calendars", Qt.uiLanguage) }
             Common.CalendarComboBox {

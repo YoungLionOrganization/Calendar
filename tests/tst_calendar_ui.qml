@@ -2,16 +2,45 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import QtQuick
 import QtTest
+import Calendar
 import "../CalendarContent" as Ui
+import "../CalendarContent/Settings" as Settings
+import "../CalendarContent/Views" as Views
 
 Item {
     id: window
     width: 1000
     height: 760
     Ui.Main { id: calendar }
+    Component { id: preferences; Settings.Preferences {} }
+    Views.CalendarDayItem { id: sample; width: 56; height: 56; today: true; selected: true }
     TestCase {
         name: "CalendarUi"
         when: windowShown
+
+        function test_appearancePreferences() {
+            let settings = preferences.createObject(window);
+            settings.accent = "rose";
+            settings.todayStyle = "outline";
+            settings.highlightWeekends = false;
+            settings.showAdjacentDays = false;
+            compare(Constants.accent, "rose");
+            compare(Constants.primary, Constants.accentColor("rose"));
+            compare(sample.color, Constants.calendarDaySelected);
+            compare(sample.border.color, Constants.calendarTodayBorder);
+            settings.disk.sync();
+            settings.destroy();
+            settings = preferences.createObject(window);
+            compare(settings.accent, "rose");
+            compare(settings.todayStyle, "outline");
+            compare(settings.highlightWeekends, false);
+            compare(settings.showAdjacentDays, false);
+            settings.reset();
+            compare(settings.todayStyle, "badge");
+            compare(settings.highlightWeekends, true);
+            compare(settings.showAdjacentDays, true);
+            settings.destroy();
+        }
 
         function test_layoutAndNavigation() {
             for (const width of [390, 800, 1200]) {

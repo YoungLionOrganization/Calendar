@@ -6,6 +6,14 @@
 // Source text is English. Extend a dictionary to add a new language.
 var dictionaries = {
     "tr": {
+        "Rose": "Gül kurusu",
+        "Teal": "Petrol mavisi",
+        "Amber": "Kehribar",
+        "Today indicator": "Bugün göstergesi",
+        "Today badge": "Bugünü daireyle göster",
+        "Today outline": "Bugünü çerçeveyle göster",
+        "Highlight non-working days": "Çalışılmayan günleri vurgula",
+        "Show dates from adjacent months": "Önceki ve sonraki ayın günlerini göster",
         "Non-working days": "Çalışılmayan günler",
         "System calendars": "Sistem takvimleri",
         "Allow access to system calendars": "Sistem takvimlerine erişime izin ver",
@@ -161,6 +169,14 @@ var dictionaries = {
         "Check repeat end and duration; occurrences must not overlap.": "Tekrar bitişini ve süreyi kontrol edin; tekrarlar çakışmamalı."
     },
     "az": {
+        "Rose": "Qızılgül",
+        "Teal": "Firuzəyi",
+        "Amber": "Kəhrəba",
+        "Today indicator": "Bu günün göstəricisi",
+        "Today badge": "Bu günü dairə ilə göstər",
+        "Today outline": "Bu günü çərçivə ilə göstər",
+        "Highlight non-working days": "Qeyri-iş günlərini vurğula",
+        "Show dates from adjacent months": "Qonşu ayların günlərini göstər",
         "Non-working days": "İş günləri olmayan günlər",
         "System calendars": "Sistem təqvimləri",
         "Allow access to system calendars": "Sistem təqvimlərinə girişə icazə ver",

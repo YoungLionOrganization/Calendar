@@ -40,6 +40,7 @@ Item {
                     ? entry.markers.map(category => (root.eventColors[category] || root.eventColors.other)[0])
                     : []
                 inMonth: cellDate.getMonth() === root.monthIndex
+                visible: inMonth || Constants.showAdjacentDays
                 weekend: (Constants.nonWorkingDays & (1 << cellDate.getDay())) !== 0
                 today: inMonth && DateUtils.sameDate(cellDate, root.referenceDate)
                 selected: inMonth && DateUtils.sameDate(cellDate, root.selectedDate)

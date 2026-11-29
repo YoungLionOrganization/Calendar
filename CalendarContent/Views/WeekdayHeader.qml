@@ -23,7 +23,7 @@ Item {
             font.family: Constants.fontFamily
             font.pixelSize: Math.max(1, Math.min(root.compact ? Constants.fontSizeMicro : Constants.fontSizeWeekday, width * 0.85))
             font.weight: Constants.fontWeightMedium
-            color: (Constants.nonWorkingDays & (1 << weekday)) ? Constants.primary : Constants.calendarWeekdayText
+            color: Constants.highlightWeekends && (Constants.nonWorkingDays & (1 << weekday)) ? Constants.primary : Constants.calendarWeekdayText
             horizontalAlignment: Text.AlignHCenter
             verticalAlignment: Text.AlignVCenter
             elide: Text.ElideRight

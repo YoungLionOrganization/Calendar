@@ -52,6 +52,7 @@ Item {
                 readonly property int number: index - root.startOffset + 1
                 readonly property bool validDay: number >= 1 && number <= root.daysInMonth
                 readonly property bool isToday: validDay && root.yearNumber === root.referenceDate.getFullYear() && root.monthIndex === root.referenceDate.getMonth() && number === root.referenceDate.getDate()
+                readonly property bool nonWorkingDay: (Constants.nonWorkingDays & (1 << ((index + Constants.firstWeekday) % 7))) !== 0
                 x: (index % 7) * width
                 y: Math.floor(index / 7) * height
                 width: monthDays.width / 7
@@ -62,7 +63,9 @@ Item {
                     width: Math.max(0, Math.min(parent.width, parent.height) - Constants.spacing2xs)
                     height: width
                     radius: width / 2
-                    color: Constants.primary
+                    color: Constants.todayStyle === "badge" ? Constants.calendarTodayBackground : "transparent"
+                    border.color: Constants.primary
+                    border.width: Constants.todayStyle === "outline" ? Constants.borderWidth : 0
                 }
                 Text {
                     anchors.centerIn: parent
@@ -70,7 +73,7 @@ Item {
                     text: cell.number
                     font.family: Constants.fontFamily
                     font.pixelSize: Math.max(1, Math.min(Constants.fontSizeXs, cell.width * 0.72, cell.height))
-                    color: cell.isToday ? Constants.textOnPrimary : cell.index % 7 >= 5 ? Constants.primary : Constants.textSecondary
+                    color: cell.isToday && Constants.todayStyle === "badge" ? Constants.calendarTodayText : cell.isToday || (cell.nonWorkingDay && Constants.highlightWeekends) ? Constants.primary : Constants.textSecondary
                 }
             }
         }

@@ -13,6 +13,9 @@ QtObject {
     property int agendaDays: disk.agendaDays
     property alias calendarFilter: preferenceDisk.calendarFilter
     property alias accent: preferenceDisk.accent
+    property alias todayStyle: preferenceDisk.todayStyle
+    property alias highlightWeekends: preferenceDisk.highlightWeekends
+    property alias showAdjacentDays: preferenceDisk.showAdjacentDays
     property alias use24HourClock: preferenceDisk.use24HourClock
     property alias defaultReminder: preferenceDisk.defaultReminder
     readonly property var localCalendars: {
@@ -29,6 +32,9 @@ QtObject {
         id: preferenceDisk
         property string calendarFilter: ""
         property string accent: "blue"
+        property string todayStyle: "badge"
+        property bool highlightWeekends: true
+        property bool showAdjacentDays: true
         property bool use24HourClock: true
         property int defaultReminder: -1
         property string calendarsJson: "[]"
@@ -63,6 +69,9 @@ QtObject {
     onFirstWeekdayChanged: Constants.firstWeekday = firstWeekday
     onNonWorkingDaysChanged: Constants.nonWorkingDays = nonWorkingDays
     onAccentChanged: Constants.accent = accent
+    onTodayStyleChanged: Constants.todayStyle = todayStyle
+    onHighlightWeekendsChanged: Constants.highlightWeekends = highlightWeekends
+    onShowAdjacentDaysChanged: Constants.showAdjacentDays = showAdjacentDays
     onUse24HourClockChanged: Constants.use24HourClock = use24HourClock
     function applyLanguage() {
         Qt.uiLanguage = disk.language === "system" ? Qt.locale().name : disk.language;
@@ -94,6 +103,9 @@ QtObject {
         calendarFilter = "";
         displayZone = "";
         accent = "blue";
+        todayStyle = "badge";
+        highlightWeekends = true;
+        showAdjacentDays = true;
         use24HourClock = true;
         setImportantTab(true);
         setEventMarkers(true);
@@ -109,6 +121,9 @@ QtObject {
         Constants.firstWeekday = firstWeekday;
         Constants.nonWorkingDays = nonWorkingDays;
         Constants.accent = accent;
+        Constants.todayStyle = todayStyle;
+        Constants.highlightWeekends = highlightWeekends;
+        Constants.showAdjacentDays = showAdjacentDays;
         Constants.use24HourClock = use24HourClock;
         Constants.themeMode = disk.themeMode;
         Constants.highContrast = disk.highContrast;

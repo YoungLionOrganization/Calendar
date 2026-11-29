@@ -10,3 +10,9 @@ Start with the guide for your platform.
 - [Android](install/android.md)
 
 The [user guide](usage.md) covers calendar files, reminders, default file associations, and backups. The [development guide](development.md) covers the project layout and test commands. The [release guide](releasing.md) covers build candidates, signing, and publication.
+
+## Platform packages
+
+- [AppImage and portable Linux](install/linux-portable.md)
+- [Windows](install/windows.md)
+- [macOS](install/macos.md)

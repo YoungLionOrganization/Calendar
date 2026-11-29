@@ -1,17 +1,12 @@
 name: Build Release Artifacts
 on:
   workflow_dispatch:
-    inputs:
-      android:
-        description: Build a signed Android arm64 APK using repository signing secrets
-        type: boolean
-        default: false
 
 permissions:
   contents: read
 
 concurrency:
-  group: calendar-build-${{ github.sha }}-${{ inputs.android }}
+  group: calendar-build-${{ github.sha }}
   cancel-in-progress: false
 
 env:
@@ -20,7 +15,7 @@ env:
 
 jobs:
   source:
-    name: Source and Arch package
+    name: Source archive
     runs-on: ubuntu-24.04
     outputs:
       version: ${{ steps.source.outputs.version }}
@@ -43,136 +38,102 @@ jobs:
           grep -F "<release version=\"$version\"" packaging/linux/xyz.younglion.Calendar.metainfo.xml
           test -s "docs/releases/v$version.md"
           echo "version=$version" >> "$GITHUB_OUTPUT"
-          mkdir -p dist work
+          mkdir -p dist
           git archive --format=tar.gz --prefix="younglion-calendar-$version/" -o "dist/younglion-calendar-$version.tar.gz" HEAD
-          cp packaging/arch/PKGBUILD dist/*.tar.gz work/
-      - name: Build and inspect the native Arch package
-        shell: bash
-        env:
-          VERSION: ${{ steps.source.outputs.version }}
-        run: |
-          docker run --rm -v "$PWD/work:/work" -e VERSION archlinux:base-devel bash -euc '
-            pacman -Syu --noconfirm cmake ninja qt6-base qt6-declarative qt6-svg libical
-            useradd -m builder
-            chown -R builder:builder /work
-            cd /work
-            runuser -u builder -- env CMAKE_BUILD_PARALLEL_LEVEL=2 makepkg --noconfirm --noprogressbar
-            shopt -s nullglob
-            packages=(younglion-calendar-"$VERSION"-*-x86_64.pkg.tar.zst)
-            [[ ${#packages[@]} == 1 ]]
-            bsdtar -tf "${packages[0]}" > files.txt
-            grep -Fx usr/bin/CalendarApp files.txt
-          '
-          cp work/younglion-calendar-"$VERSION"-*-x86_64.pkg.tar.zst dist/
       - uses: actions/upload-artifact@v7
         with:
-          name: release-linux
+          name: calendar-package-source
           path: dist/
           if-no-files-found: error
 
+  linux-native:
+    needs: source
+    uses: ./.github/workflows/linux-packages.yml
+    with:
+      version: ${{ needs.source.outputs.version }}
+
+  desktop:
+    needs: source
+    uses: ./.github/workflows/desktop-packages.yml
+    with:
+      version: ${{ needs.source.outputs.version }}
+
   android:
-    name: Signed Android arm64 APK
-    if: inputs.android
+    name: Android ${{ matrix.abi }}
+    needs: source
     runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        abi: [arm64-v8a, armeabi-v7a, x86_64, x86, universal]
+    env:
+      ABI: ${{ matrix.abi }}
+      VERSION: ${{ needs.source.outputs.version }}
     steps:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
-      - name: Check signing configuration
-        env:
-          KEYSTORE: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
-          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
-          STORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
-          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
-        run: |
-          test "$GITHUB_REF" = refs/heads/main
-          if [[ -z "$KEYSTORE" || -z "$KEY_ALIAS" || -z "$STORE_PASSWORD" || -z "$KEY_PASSWORD" ]]; then
-            echo 'Configure all four ANDROID signing secrets before requesting an APK.' >&2
-            exit 1
-          fi
       - uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: '17'
       - uses: android-actions/setup-android@v4
-      - run: sdkmanager 'platforms;android-36' 'build-tools;36.0.0' "ndk;$NDK_VERSION"
-      - uses: jurplel/install-qt-action@b344308e4483fc892e0d27b3cd1b173ebdd95f06
-        with:
-          version: ${{ env.QT_VERSION }}
-          host: all_os
-          target: android
-          arch: android_arm64_v8a
-          aqtversion: '==3.3.*'
-          cache: true
-      - name: Cross-build libical and Calendar
-        run: |
-          export ANDROID_NDK_ROOT="$ANDROID_SDK_ROOT/ndk/$NDK_VERSION"
-          curl --fail --location --retry 3 https://codeload.github.com/libical/libical/tar.gz/refs/tags/v3.0.20 -o libical.tar.gz
-          echo 'e73de92f5a6ce84c1b00306446b290a2b08cdf0a80988eca0a2c9d5c3510b4c2  libical.tar.gz' | sha256sum -c
-          tar -xf libical.tar.gz
-          cmake -S libical-3.0.20 -B build-libical -G Ninja \
-            -DCMAKE_TOOLCHAIN_FILE="$ANDROID_NDK_ROOT/build/cmake/android.toolchain.cmake" \
-            -DANDROID_ABI=arm64-v8a -DANDROID_PLATFORM=android-28 -DCMAKE_BUILD_TYPE=Release \
-            -DCMAKE_POSITION_INDEPENDENT_CODE=ON -DSTATIC_ONLY=ON -DICAL_GLIB=OFF \
-            -DICAL_BUILD_DOCS=OFF -DLIBICAL_BUILD_TESTING=OFF -DWITH_CXX_BINDINGS=OFF \
-            -DUSE_BUILTIN_TZDATA=ON -DCMAKE_INSTALL_PREFIX="$RUNNER_TEMP/libical"
-          cmake --build build-libical --parallel 2
-          cmake --install build-libical
-          ical_config=$(find "$RUNNER_TEMP/libical" -name LibIcalConfig.cmake -print -quit)
-          test -f "$ical_config"
-          "$QT_ROOT_DIR/bin/qt-cmake" -S . -B build-android -G Ninja \
-            -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=OFF -DANDROID_ABI=arm64-v8a \
-            -DLibIcal_DIR="$(dirname "$ical_config")"
-          cmake --build build-android --target apk --parallel 2
-      - name: Sign and verify APK
-        env:
-          KEYSTORE: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
-          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
-          STORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
-          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
-        run: |
-          version=$(sed -nE 's/^project\(CalendarApp VERSION ([0-9]+\.[0-9]+\.[0-9]+) LANGUAGES CXX\)$/\1/p' CMakeLists.txt)
-          test -n "$version"
-          unsigned=$(find build-android/android-build -name '*-release-unsigned.apk' -print -quit)
-          test -f "$unsigned"
-          key=$(mktemp "$RUNNER_TEMP/calendar-key.XXXXXX")
-          trap 'rm -- "$key"' EXIT
-          printf '%s' "$KEYSTORE" | base64 --decode > "$key"
-          mkdir -p dist
-          apk="dist/younglion-calendar-$version-android-arm64.apk"
-          signer="$ANDROID_SDK_ROOT/build-tools/36.0.0/apksigner"
-          "$signer" sign --ks "$key" --ks-key-alias "$KEY_ALIAS" --ks-pass env:STORE_PASSWORD --key-pass env:KEY_PASSWORD --v4-signing-enabled false --out "$apk" "$unsigned"
-          "$signer" verify "$apk"
+      - name: Install Android SDK and NDK
+        run: sdkmanager 'platforms;android-36' 'build-tools;36.0.0' "ndk;$NDK_VERSION"
+      - name: Build and inspect APK and bundle
+        run: bash packaging/release/android-build.sh
       - uses: actions/upload-artifact@v7
         with:
-          name: release-android
-          path: dist/*.apk
+          name: calendar-package-android-${{ matrix.abi }}
+          path: dist/
           if-no-files-found: error
 
   candidate:
     name: Assemble release candidate
-    needs: [source, android]
-    if: ${{ !cancelled() && needs.source.result == 'success' && (needs.android.result == 'success' || !inputs.android) }}
+    needs: [source, linux-native, desktop, android]
     runs-on: ubuntu-24.04
     steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
       - uses: actions/download-artifact@v8
         with:
-          name: release-linux
+          pattern: calendar-package-*
+          merge-multiple: true
           path: dist
-      - uses: actions/download-artifact@v8
-        if: inputs.android
-        with:
-          name: release-android
-          path: dist
-      - name: Record source and package digests
+      - name: Sign Android packages when repository credentials are available
+        id: sign
+        shell: bash
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          if [[ -z "$ANDROID_KEYSTORE_BASE64$ANDROID_KEY_ALIAS$ANDROID_KEYSTORE_PASSWORD$ANDROID_KEY_PASSWORD" ]]; then
+            echo 'signed=false' >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          : "${ANDROID_KEYSTORE_BASE64:?}" "${ANDROID_KEY_ALIAS:?}" "${ANDROID_KEYSTORE_PASSWORD:?}" "${ANDROID_KEY_PASSWORD:?}"
+          umask 077
+          ANDROID_KEYSTORE=$(mktemp "$RUNNER_TEMP/calendar-signing.XXXXXX")
+          trap 'rm -f -- "$ANDROID_KEYSTORE"' EXIT
+          printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$ANDROID_KEYSTORE"
+          export ANDROID_KEYSTORE
+          sdkmanager 'build-tools;36.0.0'
+          export PATH="$ANDROID_SDK_ROOT/build-tools/36.0.0:$PATH"
+          bash packaging/release/android-sign.sh dist
+          echo 'signed=true' >> "$GITHUB_OUTPUT"
+      - name: Record the package set and source commit
         shell: bash
         env:
           VERSION: ${{ needs.source.outputs.version }}
-          ANDROID: ${{ inputs.android }}
+          ANDROID_SIGNED: ${{ steps.sign.outputs.signed }}
         run: |
+          bash packaging/release/check-assets.sh "$VERSION" dist
           (cd dist && sha256sum -- * > SHA256SUMS && sha256sum -c SHA256SUMS)
-          jq -n --arg source_sha "$GITHUB_SHA" --arg version "$VERSION" --argjson android "$ANDROID" \
-            '{source_sha: $source_sha, version: $version, android: $android}' > dist/candidate.json
+          jq -n --arg source_sha "$GITHUB_SHA" --arg version "$VERSION" --argjson android_signed "$ANDROID_SIGNED" \
+            '{source_sha: $source_sha, version: $version, android_signed: $android_signed}' > dist/candidate.json
       - uses: actions/upload-artifact@v7
         with:
           name: release-candidate

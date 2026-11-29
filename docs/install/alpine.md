@@ -1,18 +1,10 @@
-# Alpine Linux
+# Alpine Linux and NuraOS
 
-Use Alpine 3.23 or a release with Qt 6.8 or newer. Enable the matching `community` repository. The package builds against musl.
-
-```sh
-doas apk add alpine-sdk
-doas addgroup "$USER" abuild
-```
-
-Start a new session after changing groups. Generate a local package signing key with `abuild-keygen -a -i`. As a regular user, put the release tarball next to `packaging/alpine/APKBUILD` and run these commands from that directory.
+Choose the Alpine 3.23 APK and matching `.rsa.pub` file for your architecture from [GitHub Releases](https://github.com/YoungLionOrganization/Calendar/releases/latest). Verify both files against `SHA256SUMS`. A phone running NuraOS typically uses the `aarch64` build.
 
 ```sh
-abuild checksum
-abuild -r
-find "$HOME/packages" -name 'younglion-calendar-*.apk'
+doas install -m 644 younglion-calendar-0.2.2-alpine-3.23-aarch64.rsa.pub /etc/apk/keys/
+doas apk add ./younglion-calendar-0.2.2-alpine-3.23-aarch64.apk
 ```
 
-Install the resulting Alpine package with `doas apk add /absolute/path/to/younglion-calendar-0.2.0-r0.apk`. This `.apk` is an Alpine Linux package. For a phone, use the [Android guide](android.md). Remove the Linux package with `doas apk del younglion-calendar`.
+Remove the package with `doas apk del younglion-calendar`. For other Alpine branches, the repository's [NuraOS workflow](../../.github/workflows/nuraos-arm64.yml) can build an ARM64 APK against the branch used by the device. The Alpine package is only for Alpine-based Linux. Android installation is covered in the [Android guide](android.md).

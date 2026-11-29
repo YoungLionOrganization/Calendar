@@ -66,27 +66,19 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           RUN_ID: ${{ inputs.build_run_id }}
           VERSION: ${{ steps.candidate.outputs.version }}
+          MODE: ${{ inputs.mode }}
         run: |
           gh run download "$RUN_ID" --name release-candidate --dir dist
-          jq -e --arg sha "$GITHUB_SHA" --arg version "$VERSION" \
-            '.source_sha == $sha and .version == $version and (.android | type == "boolean")' dist/candidate.json
-          source="dist/younglion-calendar-$VERSION.tar.gz"
-          test -s "$source"
+          jq -e --arg sha "$GITHUB_SHA" --arg version "$VERSION" --arg mode "$MODE" '
+            .source_sha == $sha and .version == $version and (.android_signed | type == "boolean")
+            and ($mode == "validate" or .android_signed)
+          ' dist/candidate.json
+          bash packaging/release/check-assets.sh "$VERSION" dist
           git archive --format=tar.gz --prefix="younglion-calendar-$VERSION/" HEAD > expected.tar.gz
-          cmp expected.tar.gz "$source"
-          shopt -s nullglob
-          packages=(dist/younglion-calendar-"$VERSION"-*-x86_64.pkg.tar.zst)
-          [[ ${#packages[@]} == 1 ]]
-          test -s "${packages[0]}"
-          assets=("$(basename "$source")" "$(basename "${packages[0]}")")
-          if [[ $(jq -r .android dist/candidate.json) == true ]]; then
-            apk="younglion-calendar-$VERSION-android-arm64.apk"
-            test -s "dist/$apk"
-            assets+=("$apk")
-          fi
-          test "$(find dist -mindepth 1 -maxdepth 1 | wc -l)" -eq "$((${#assets[@]} + 2))"
-          (cd dist && sha256sum -- "${assets[@]}" | sort > "$RUNNER_TEMP/hashes")
-          sort dist/SHA256SUMS | cmp - "$RUNNER_TEMP/hashes"
+          cmp expected.tar.gz "dist/younglion-calendar-$VERSION.tar.gz"
+          (cd dist && sha256sum -- younglion-calendar-* > "$RUNNER_TEMP/hashes")
+          LC_ALL=C sort "$RUNNER_TEMP/hashes" > "$RUNNER_TEMP/sorted-hashes"
+          LC_ALL=C sort dist/SHA256SUMS | cmp - "$RUNNER_TEMP/sorted-hashes"
           rm dist/candidate.json
       - uses: actions/upload-artifact@v7
         if: inputs.mode == 'publish'
@@ -115,49 +107,4 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ needs.preflight.outputs.version }}
-        run: |
-          test "$(gh api "repos/$GITHUB_REPOSITORY/branches/main" --jq .commit.sha)" = "$GITHUB_SHA"
-          (cd dist && sha256sum -c SHA256SUMS)
-          tag="v$VERSION"
-          releases="repos/$GITHUB_REPOSITORY/releases"
-          printf 'Verifying release %s at %s\n' "$tag" "$GITHUB_SHA"
-          gh api --paginate "$releases?per_page=100" | jq -s --arg tag "$tag" \
-            '[.[][] | select(.tag_name == $tag)]' > matches.json
-          if [[ $(jq length matches.json) == 0 ]]; then
-            jq -n --arg tag "$tag" --arg sha "$GITHUB_SHA" --arg name "YoungLion Calendar $VERSION" \
-              --rawfile body "docs/releases/$tag.md" \
-              '{tag_name: $tag, target_commitish: $sha, name: $name, body: $body, draft: true}' |
-              gh api --method POST "$releases" --input - > draft.json
-          else
-            jq -e 'if length == 1 then .[0] else error("More than one matching release") end' matches.json > draft.json
-          fi
-          jq -e --arg sha "$GITHUB_SHA" '.draft and .target_commitish == $sha' draft.json
-          release_id=$(jq -er .id draft.json)
-          upload_url=$(jq -er '.upload_url | split("{")[0]' draft.json)
-          [[ "$upload_url" == "https://uploads.github.com/$releases/$release_id/assets" ]]
-
-          gh api --paginate "$releases/$release_id/assets?per_page=100" | jq -s 'add' > remote-assets.json
-          for path in dist/*; do
-            name=$(basename "$path")
-            digest=$(sha256sum -- "$path" | cut -d ' ' -f 1)
-            remote=$(jq -r --arg name "$name" '.[] | select(.name == $name) | .digest' remote-assets.json)
-            if [[ -z "$remote" ]]; then
-              curl --fail-with-body --silent --show-error -X POST \
-                -H "Authorization: Bearer $GH_TOKEN" -H 'Content-Type: application/octet-stream' \
-                --data-binary "@$path" "$upload_url?name=$name" > /dev/null
-            else
-              [[ "$remote" == "sha256:$digest" ]]
-            fi
-            printf 'sha256:%s  %s\n' "$digest" "$name"
-          done > expected-assets.txt
-          sort -o expected-assets.txt expected-assets.txt
-          gh api --paginate "$releases/$release_id/assets?per_page=100" |
-            jq -sr '.[][] | "\(if .state == "uploaded" then .digest else null end)  \(.name)"' | sort > uploaded-assets.txt
-          cmp expected-assets.txt uploaded-assets.txt
-          test "$(gh api "repos/$GITHUB_REPOSITORY/branches/main" --jq .commit.sha)" = "$GITHUB_SHA"
-          tag_ref=$(gh api "repos/$GITHUB_REPOSITORY/git/matching-refs/tags/$tag" \
-            --jq ".[] | select(.ref == \"refs/tags/$tag\") | .ref")
-          test -z "$tag_ref"
-          gh api --method PATCH "$releases/$release_id" -F draft=false -f make_latest=true |
-            jq -e --arg sha "$GITHUB_SHA" --arg tag "$tag" \
-              'select((.draft | not) and .target_commitish == $sha and .tag_name == $tag) | .html_url'
+        run: bash packaging/release/publish-draft.sh

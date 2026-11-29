@@ -1,5 +1,15 @@
 # Flatpak
 
+Download the Flatpak bundle for x86-64 or ARM64 from [GitHub Releases](https://github.com/YoungLionOrganization/Calendar/releases/latest).
+
+```sh
+flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
+flatpak install --user ./younglion-calendar-0.2.2-linux-x86_64.flatpak
+flatpak run xyz.younglion.Calendar
+```
+
+## Build from source
+
 Install Flatpak and Flatpak Builder with your distribution's package manager. From an extracted Calendar source tree, install the KDE runtime and SDK and build the checked-in manifest.
 
 ```sh

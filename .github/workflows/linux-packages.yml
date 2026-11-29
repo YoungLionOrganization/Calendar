@@ -1,0 +1,122 @@
+name: Linux release packages
+on:
+  workflow_call:
+    inputs:
+      version:
+        type: string
+        required: true
+permissions:
+  contents: read
+
+jobs:
+  native:
+    name: ${{ matrix.target }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {runner: ubuntu-24.04, image: 'debian:13', distro: debian, target: debian-13-x86_64}
+          - {runner: ubuntu-24.04-arm, image: 'debian:13', distro: debian, target: debian-13-aarch64}
+          - {runner: ubuntu-24.04, image: 'ubuntu:26.04', distro: ubuntu, target: ubuntu-26.04-x86_64}
+          - {runner: ubuntu-24.04-arm, image: 'ubuntu:26.04', distro: ubuntu, target: ubuntu-26.04-aarch64}
+          - {runner: ubuntu-24.04, image: 'fedora:44', distro: fedora, target: fedora-44-x86_64}
+          - {runner: ubuntu-24.04-arm, image: 'fedora:44', distro: fedora, target: fedora-44-aarch64}
+          - {runner: ubuntu-24.04, image: 'archlinux:base-devel', distro: arch, target: arch-x86_64}
+          - {runner: ubuntu-24.04, image: 'alpine:3.23', distro: alpine, target: alpine-3.23-x86_64}
+          - {runner: ubuntu-24.04-arm, image: 'alpine:3.23', distro: alpine, target: alpine-3.23-aarch64}
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v8
+        with:
+          name: calendar-package-source
+          path: work
+      - name: Build and test installed package
+        env:
+          DISTRO: ${{ matrix.distro }}
+          TARGET: ${{ matrix.target }}
+          VERSION: ${{ inputs.version }}
+          IMAGE: ${{ matrix.image }}
+        run: |
+          docker run --rm -v "$PWD:/src:ro" -v "$PWD/work:/work" -e DISTRO -e TARGET -e VERSION \
+            "$IMAGE" /bin/sh -ec 'if ! command -v bash > /dev/null; then apk add --no-cache bash; fi; exec bash /src/packaging/release/linux-native.sh'
+      - uses: actions/upload-artifact@v7
+        with:
+          name: calendar-package-${{ matrix.target }}
+          path: work/dist/
+          if-no-files-found: error
+
+  flatpak:
+    name: Flatpak ${{ matrix.arch }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {runner: ubuntu-24.04, arch: x86_64}
+          - {runner: ubuntu-24.04-arm, arch: aarch64}
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Build Flatpak and test bundle
+        env:
+          ARCH: ${{ matrix.arch }}
+          VERSION: ${{ inputs.version }}
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y flatpak flatpak-builder
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+          flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
+          repo="$RUNNER_TEMP/flatpak-repo"
+          flatpak-builder --noninteractive --user --install-deps-from=flathub \
+            --state-dir="$RUNNER_TEMP/flatpak-state" --repo="$repo" \
+            "$RUNNER_TEMP/flatpak-build" packaging/flatpak/xyz.younglion.Calendar.yml
+          mkdir -p dist
+          asset="dist/younglion-calendar-$VERSION-linux-$ARCH.flatpak"
+          flatpak build-bundle --arch="$ARCH" --runtime-repo=https://dl.flathub.org/repo/flathub.flatpakrepo \
+            "$repo" "$asset" xyz.younglion.Calendar
+          flatpak install --user --noninteractive --assumeyes "$asset"
+          dbus-run-session -- timeout 45 flatpak run --env=QT_QPA_PLATFORM=offscreen \
+            --env=QT_QUICK_BACKEND=software xyz.younglion.Calendar --smoke-test
+      - uses: actions/upload-artifact@v7
+        with:
+          name: calendar-package-flatpak-${{ matrix.arch }}
+          path: dist/
+          if-no-files-found: error
+
+  portable:
+    name: AppImage and portable Linux ${{ matrix.arch }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {runner: ubuntu-22.04, arch: x86_64, host: linux, qt: linux_gcc_64}
+          - {runner: ubuntu-24.04-arm, arch: aarch64, host: linux_arm64, qt: linux_gcc_arm64}
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: jurplel/install-qt-action@b344308e4483fc892e0d27b3cd1b173ebdd95f06
+        with:
+          version: '6.10.2'
+          host: ${{ matrix.host }}
+          arch: ${{ matrix.qt }}
+          aqtversion: '==3.3.*'
+          cache: true
+      - name: Build and test AppImage
+        env:
+          ARCH: ${{ matrix.arch }}
+          VERSION: ${{ inputs.version }}
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libical-dev libxcb-cursor0 libgl-dev
+          bash packaging/release/linux-portable.sh
+      - uses: actions/upload-artifact@v7
+        with:
+          name: calendar-package-portable-${{ matrix.arch }}
+          path: dist/
+          if-no-files-found: error

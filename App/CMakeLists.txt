@@ -10,7 +10,13 @@ target_link_libraries(${CMAKE_PROJECT_NAME} PRIVATE
     Qt${QT_VERSION_MAJOR}::Quick
     Qt${QT_VERSION_MAJOR}::Qml)
 
-find_package(LibIcal REQUIRED)
+if(ANDROID AND DEFINED ENV{CALENDAR_ANDROID_ICAL_ROOT})
+    find_package(LibIcal REQUIRED CONFIG
+        PATHS "$ENV{CALENDAR_ANDROID_ICAL_ROOT}/${ANDROID_ABI}"
+        NO_DEFAULT_PATH NO_CMAKE_FIND_ROOT_PATH)
+else()
+    find_package(LibIcal REQUIRED)
+endif()
 add_library(CalendarStorage STATIC EventDatabase.cpp EventDatabase.h CalendarFiles.cpp)
 target_include_directories(CalendarStorage PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}")
 target_link_libraries(CalendarStorage PUBLIC Qt6::Core Qt6::Sql PRIVATE ical)

@@ -4,6 +4,7 @@
 #include <QApplication>
 #include <QQmlApplicationEngine>
 #include <QStandardPaths>
+#include <QTimer>
 #include "EventDatabase.h"
 #include "DesktopSession.h"
 #include "CalendarWorker.h"
@@ -32,7 +33,10 @@ int main(int argc, char *argv[])
     if (!service)
         QGuiApplication::setDesktopFileName("xyz.younglion.Calendar");
     const auto arguments = app->arguments();
-    QString target = arguments.value(1);
+    const bool smokeTest = arguments.value(1) == "--smoke-test";
+    if (smokeTest)
+        QStandardPaths::setTestModeEnabled(true);
+    QString target = smokeTest ? QString() : arguments.value(1);
     if (!target.isEmpty() && !target.startsWith("event:") && !target.contains("://"))
         target = QUrl::fromLocalFile(QFileInfo(target).absoluteFilePath()).toString();
 #ifdef Q_OS_ANDROID
@@ -49,7 +53,7 @@ int main(int argc, char *argv[])
         platform.startHelper();
         return QCoreApplication::exec();
     }
-    if (!platform.acquire(target))
+    if (!smokeTest && !platform.acquire(target))
         return 0;
 
     CalendarWorker calendarWorker;
@@ -72,6 +76,14 @@ int main(int argc, char *argv[])
     if (engine.rootObjects().isEmpty())
         return -1;
 
+    if (smokeTest) {
+        if (!backend.ready()) {
+            qCritical("Calendar SQLite: %s", qPrintable(backend.error()));
+            return 1;
+        }
+        QTimer::singleShot(250, app.get(), [] { QCoreApplication::exit(0); });
+        return QCoreApplication::exec();
+    }
     platform.reschedule();
     return QCoreApplication::exec();
 }

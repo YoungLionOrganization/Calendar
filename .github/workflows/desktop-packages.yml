@@ -1,0 +1,103 @@
+name: Windows and macOS release packages
+on:
+  workflow_call:
+    inputs:
+      version:
+        type: string
+        required: true
+permissions:
+  contents: read
+env:
+  QT_VERSION: '6.10.2'
+
+jobs:
+  windows:
+    name: Windows ${{ matrix.arch }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {runner: windows-2022, arch: x86_64, vc: x64, host: windows, qt: win64_msvc2022_64, setup: x64compatible}
+          - {runner: windows-11-arm, arch: arm64, vc: arm64, host: windows_arm64, qt: win64_msvc2022_arm64, setup: arm64}
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: jurplel/install-qt-action@b344308e4483fc892e0d27b3cd1b173ebdd95f06
+        with:
+          version: ${{ env.QT_VERSION }}
+          host: ${{ matrix.host }}
+          arch: ${{ matrix.qt }}
+          aqtversion: '==3.3.*'
+          cache: true
+      - uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: ${{ matrix.vc }}
+      - name: Build static libical
+        shell: bash
+        run: bash packaging/release/desktop-libical.sh "$(cygpath -m "$RUNNER_TEMP")/libical"
+      - name: Build Windows packages and test deployed app
+        shell: pwsh
+        env:
+          VERSION: ${{ inputs.version }}
+          ARCH: ${{ matrix.arch }}
+          SETUP_ARCH: ${{ matrix.setup }}
+        run: ./packaging/release/windows.ps1
+      - uses: actions/upload-artifact@v7
+        with:
+          name: calendar-package-windows-${{ matrix.arch }}
+          path: dist/
+          if-no-files-found: error
+
+  macos:
+    name: macOS ${{ matrix.arch }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {runner: macos-15, arch: arm64, cmake: arm64}
+          - {runner: macos-15-intel, arch: x86_64, cmake: x86_64}
+          - {runner: macos-15, arch: universal, cmake: 'arm64;x86_64'}
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: jurplel/install-qt-action@b344308e4483fc892e0d27b3cd1b173ebdd95f06
+        with:
+          version: ${{ env.QT_VERSION }}
+          aqtversion: '==3.3.*'
+          cache: true
+      - name: Build and test ZIP and DMG
+        env:
+          VERSION: ${{ inputs.version }}
+          ARCH: ${{ matrix.arch }}
+          CMAKE_ARCH: ${{ matrix.cmake }}
+        run: |
+          bash packaging/release/desktop-libical.sh "$RUNNER_TEMP/libical" "-DCMAKE_OSX_ARCHITECTURES=$CMAKE_ARCH" -DCMAKE_OSX_DEPLOYMENT_TARGET=13.0
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_OSX_ARCHITECTURES="$CMAKE_ARCH" \
+            -DCMAKE_OSX_DEPLOYMENT_TARGET=13.0 -DCMAKE_PREFIX_PATH="$RUNNER_TEMP/libical"
+          cmake --build build --parallel 3
+          ctest --test-dir build --output-on-failure
+          cmake --install build --prefix staging
+          mv staging/CalendarApp.app 'staging/YoungLion Calendar.app'
+          app='staging/YoungLion Calendar.app'
+          "$QT_ROOT_DIR/bin/macdeployqt" "$app" "-qmldir=$PWD" -always-overwrite
+          cp COPYING "$app/Contents/Resources/"
+          codesign --force --deep --sign - "$app"
+          mkdir -p dist
+          asset="dist/younglion-calendar-$VERSION-macos-$ARCH"
+          ditto -c -k --sequesterRsrc --keepParent "$app" "$asset.zip"
+          ln -s /Applications staging/Applications
+          hdiutil create -quiet -volname 'YoungLion Calendar' -srcfolder staging -format UDZO "$asset.dmg"
+          mkdir -p mounted
+          hdiutil attach "$asset.dmg" -nobrowse -mountpoint "$PWD/mounted"
+          trap 'hdiutil detach "$PWD/mounted"' EXIT
+          env -u DYLD_LIBRARY_PATH -u QT_PLUGIN_PATH -u QML_IMPORT_PATH QT_QUICK_BACKEND=software \
+            "$PWD/mounted/YoungLion Calendar.app/Contents/MacOS/CalendarApp" --smoke-test
+      - uses: actions/upload-artifact@v7
+        with:
+          name: calendar-package-macos-${{ matrix.arch }}
+          path: dist/
+          if-no-files-found: error

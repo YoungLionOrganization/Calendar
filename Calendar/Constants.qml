@@ -12,7 +12,7 @@ QtObject {
 
     readonly property string appName: "YoungLion Calendar"
     readonly property string appShortName: "Calendar"
-    readonly property string appVersion: "0.2.1"
+    readonly property string appVersion: "0.2.2"
     readonly property string organizationName: "YoungLion"
     readonly property string organizationDomain: "younglion.xyz"
     readonly property string applicationId: "xyz.younglion.Calendar"
@@ -182,11 +182,23 @@ QtObject {
     // THEME COLORS - INTERACTION
 
     property string accent: "blue"
+    property string todayStyle: "badge"
+    property bool highlightWeekends: true
+    property bool showAdjacentDays: true
     property bool use24HourClock: true
     property int firstWeekday: 1
     property int nonWorkingDays: 65
-    readonly property color primary: accent === "green" ? (isDark ? green400 : "#087052")
-        : accent === "violet" ? (isDark ? violet400 : "#6041a7") : (isDark ? blue400 : blue500)
+    function accentColor(key: string): color {
+        switch (key) {
+        case "green": return isDark ? green400 : "#087052";
+        case "violet": return isDark ? violet400 : "#6041a7";
+        case "rose": return isDark ? "#FB8CAB" : "#A62558";
+        case "teal": return isDark ? "#53D0D2" : "#066D73";
+        case "amber": return isDark ? gold300 : "#865312";
+        default: return isDark ? blue400 : blue500;
+        }
+    }
+    readonly property color primary: accentColor(accent)
 
     readonly property color primaryHover: accent === "blue" ? (isDark ? blue300 : blue600) : Qt.lighter(primary, 1.17)
 
@@ -463,15 +475,15 @@ QtObject {
 
     readonly property color calendarDayPressed: surfacePressed
 
-    readonly property color calendarDaySelected: surfaceSelected
+    readonly property color calendarDaySelected: Qt.tint(surface, Qt.rgba(primary.r, primary.g, primary.b, isDark ? 0.24 : 0.12))
 
     readonly property color calendarDaySelectedText: textPrimary
 
     readonly property color calendarDaySelectedBorder: primary
 
-    readonly property color calendarTodayBackground: isDark ? blue400 : blue500
+    readonly property color calendarTodayBackground: primary
 
-    readonly property color calendarTodayText: "#FFFFFF"
+    readonly property color calendarTodayText: isDark ? navy950 : "#FFFFFF"
 
     readonly property color calendarTodayBorder: primary
 

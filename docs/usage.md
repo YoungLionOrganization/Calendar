@@ -6,6 +6,10 @@ Open **Settings → Import calendar**, choose an `.ics` file, and select the des
 
 On a native Linux installation with `xdg-mime`, **Settings → Set as default for calendar files** registers YoungLion Calendar as the default `text/calendar` handler. You can also choose the application in your desktop's file association settings.
 
+## Appearance
+
+Open **Settings → Appearance** to choose a theme, accent color, or text scale. The sample day updates when you change the accent or choose a badge or outline for today. Use the two grid switches to control highlighting for your non-working days and dates from adjacent months.
+
 ## Reminders and system calendars
 
 On Linux, turn on closed-window reminders in **Settings** to keep reminders active for your desktop session. Flatpak uses desktop portals, whose availability depends on the host session. On Android, notification permission controls whether alerts appear. The Android guide explains exact alarm permission and optional system calendar access. GNOME Evolution Data Server and KDE Akonadi calendar linking are currently unavailable.

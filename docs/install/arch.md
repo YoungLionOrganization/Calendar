@@ -3,7 +3,7 @@
 Download the `x86_64.pkg.tar.zst` asset for your version from [GitHub Releases](https://github.com/YoungLionOrganization/Calendar/releases/latest). From the download directory, install the package.
 
 ```sh
-sudo pacman -U ./younglion-calendar-0.2.0-1-x86_64.pkg.tar.zst
+sudo pacman -U ./younglion-calendar-0.2.2-arch-x86_64.pkg.tar.zst
 ```
 
 Open **YoungLion Calendar** from the application menu or run `CalendarApp`. Use the actual package filename when installing a newer release. Remove the package with `sudo pacman -R younglion-calendar`.

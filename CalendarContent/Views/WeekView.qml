@@ -101,7 +101,7 @@ Item {
                             text: Qt.locale(Qt.uiLanguage).toString(dayHeader.dayDate, "ddd")
                             font.family: Constants.fontFamily
                             font.pixelSize: Constants.fontSizeWeekday
-                            color: (Constants.nonWorkingDays & (1 << ((root.firstWeekday + dayHeader.index) % 7))) || dayHeader.isToday ? Constants.primary : Constants.textSecondary
+                            color: dayHeader.isToday || (Constants.highlightWeekends && (Constants.nonWorkingDays & (1 << ((root.firstWeekday + dayHeader.index) % 7)))) ? Constants.primary : Constants.textSecondary
                         }
                         Rectangle {
                             anchors.bottom: parent.bottom
