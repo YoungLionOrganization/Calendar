@@ -5,6 +5,7 @@
 #include <QQmlApplicationEngine>
 #include <QStandardPaths>
 #include <QTimer>
+#include <QWindow>
 #include "EventDatabase.h"
 #include "DesktopSession.h"
 #include "CalendarWorker.h"
@@ -81,12 +82,16 @@ int main(int argc, char *argv[])
             qCritical("Calendar SQLite: %s", qPrintable(backend.error()));
             return 1;
         }
-        QTimer::singleShot(250, app.get(), [] {
+        auto *window = qobject_cast<QWindow *>(engine.rootObjects().constFirst());
+        if (!window)
+            return 1;
+        QTimer::singleShot(250, window, [window] {
             qInfo("Calendar startup check passed");
-            QCoreApplication::exit(0);
+            if (!window->close())
+                QCoreApplication::exit(1);
         });
-        return QCoreApplication::exec();
+    } else {
+        platform.reschedule();
     }
-    platform.reschedule();
     return QCoreApplication::exec();
 }

@@ -38,6 +38,7 @@ foreach ($folder in @($stage, $install)) {
     if (-not $p.WaitForExit(30000)) { $p.Kill(); throw 'Calendar startup timed out' }
     if (Test-Path $log) { Get-Content $log }
     if ($p.ExitCode -ne 0) {
+        Start-Sleep -Seconds 3
         Get-WinEvent -FilterHashtable @{LogName='Application'; Id=1000; StartTime=$started} -ErrorAction SilentlyContinue |
             Select-Object -First 3 -ExpandProperty Message
         throw "Calendar startup failed with exit code $($p.ExitCode)"
