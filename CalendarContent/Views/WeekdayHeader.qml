@@ -19,7 +19,8 @@ Item {
             x: index * (root.cellWidth + root.cellSpacing)
             width: root.cellWidth
             height: root.height
-            text: root.compact ? Qt.locale(Qt.uiLanguage).dayName(weekday, Locale.ShortFormat).charAt(0) : Qt.locale(Qt.uiLanguage).dayName(weekday, Locale.ShortFormat)
+            readonly property string dayName: Qt.locale(Qt.uiLanguage).dayName(weekday, Locale.ShortFormat)
+            text: root.compact ? dayName.charAt(0) : dayName
             font.family: Constants.fontFamily
             font.pixelSize: Math.max(1, Math.min(root.compact ? Constants.fontSizeMicro : Constants.fontSizeWeekday, width * 0.85))
             font.weight: Constants.fontWeightMedium

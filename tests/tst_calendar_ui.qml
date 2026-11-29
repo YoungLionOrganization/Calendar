@@ -30,6 +30,7 @@ Item {
             compare(sample.border.color, Constants.calendarTodayBorder);
             settings.disk.sync();
             settings.destroy();
+            wait(0);
             settings = preferences.createObject(window);
             compare(settings.accent, "rose");
             compare(settings.todayStyle, "outline");

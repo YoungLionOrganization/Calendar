@@ -139,3 +139,10 @@ jobs:
           name: release-candidate
           path: dist/
           if-no-files-found: error
+      - uses: actions/upload-artifact@v7
+        with:
+          name: release-evidence
+          path: |
+            dist/candidate.json
+            dist/SHA256SUMS
+          if-no-files-found: error

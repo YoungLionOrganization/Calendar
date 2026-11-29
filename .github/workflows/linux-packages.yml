@@ -71,7 +71,7 @@ jobs:
           sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
           flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
           repo="$RUNNER_TEMP/flatpak-repo"
-          flatpak-builder --noninteractive --user --install-deps-from=flathub \
+          flatpak-builder --user --install-deps-from=flathub \
             --state-dir="$RUNNER_TEMP/flatpak-state" --repo="$repo" \
             "$RUNNER_TEMP/flatpak-build" packaging/flatpak/xyz.younglion.Calendar.yml
           mkdir -p dist

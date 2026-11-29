@@ -28,7 +28,7 @@ for abi in "${abis[@]}"; do
     -DANDROID_ABI="$abi" -DANDROID_PLATFORM=android-28
 done
 
-"$qt_base/$QT_VERSION/$primary_kit/bin/qt-cmake" -S . -B build-android -G Ninja \
+bash "$qt_base/$QT_VERSION/$primary_kit/bin/qt-cmake" -S . -B build-android -G Ninja \
   -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=OFF -DANDROID_ABI="${abis[0]}" \
   -DQT_HOST_PATH="$qt_base/$QT_VERSION/gcc_64" "${args[@]}"
 cmake --build build-android --target apk --parallel 2

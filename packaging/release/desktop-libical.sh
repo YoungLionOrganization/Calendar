@@ -5,9 +5,8 @@ set -euo pipefail
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 curl -fsSL --retry 3 https://codeload.github.com/libical/libical/tar.gz/refs/tags/v3.0.20 -o "$work/libical.tar.gz"
-if command -v sha256sum >/dev/null; then checksum=(sha256sum); else checksum=(shasum -a 256); fi
-echo 'e73de92f5a6ce84c1b00306446b290a2b08cdf0a80988eca0a2c9d5c3510b4c2  libical.tar.gz' |
-  (cd "$work" && "${checksum[@]}" -c)
+checksum=$(openssl dgst -sha256 -r "$work/libical.tar.gz")
+test "${checksum%% *}" = e73de92f5a6ce84c1b00306446b290a2b08cdf0a80988eca0a2c9d5c3510b4c2
 tar -xzf "$work/libical.tar.gz" -C "$work"
 cmake -S "$work/libical-3.0.20" -B "$work/build" -G Ninja \
   -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX="$1" \
