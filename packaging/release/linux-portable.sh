@@ -11,8 +11,11 @@ for spec in linuxdeploy/linuxdeploy linuxdeploy/linuxdeploy-plugin-qt AppImage/a
 done
 export PATH="$tools:$QT_ROOT_DIR/bin:$PATH"
 export LINUXDEPLOY_PLUGIN_QT="$tools/linuxdeploy-plugin-qt"
-export APPIMAGE_EXTRACT_AND_RUN=1 QML_SOURCES_PATHS="$PWD" QMAKE="$QT_ROOT_DIR/bin/qmake"
-export EXTRA_QT_PLUGINS=sqldrivers
+export APPIMAGE_EXTRACT_AND_RUN=1 QML_SOURCES_PATHS="$PWD/CalendarContent:$PWD/Calendar" QMAKE="$QT_ROOT_DIR/bin/qmake"
+export QML_MODULES_PATHS="$PWD"
+# Calendar uses SQLite. The other Qt SQL drivers require separate client libraries.
+find "$QT_ROOT_DIR/plugins/sqldrivers" -maxdepth 1 -type f -name '*.so' ! -name libqsqlite.so \
+  -exec mv -t "$tools" {} +
 
 cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr
 cmake --build build --parallel 2
@@ -29,4 +32,4 @@ tar -czf "$asset-portable.tar.gz" YoungLionCalendar.AppDir
 ARCH="$ARCH" appimagetool "$DESTDIR" "$asset.AppImage"
 chmod +x "$asset.AppImage"
 env -u LD_LIBRARY_PATH -u QT_PLUGIN_PATH -u QML2_IMPORT_PATH -u QML_IMPORT_PATH \
-  QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software timeout 45 "$asset.AppImage" --smoke-test
+  QT_QPA_PLATFORM=xcb QT_QUICK_BACKEND=software xvfb-run -a timeout 45 "$asset.AppImage" --smoke-test

@@ -113,7 +113,7 @@ jobs:
           VERSION: ${{ inputs.version }}
         run: |
           sudo apt-get update
-          sudo apt-get install -y libical-dev libxcb-cursor0 libgl-dev
+          sudo apt-get install -y libical-dev libxcb-cursor0 libgl-dev xvfb xauth
           bash packaging/release/linux-portable.sh
       - uses: actions/upload-artifact@v7
         with:
