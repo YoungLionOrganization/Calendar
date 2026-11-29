@@ -101,7 +101,7 @@ private slots:
         QVERIFY(contents.contains("RRULE:FREQ=DAILY;UNTIL=20260703T235959Z"));
         QVERIFY(contents.contains("RRULE:FREQ=DAILY;UNTIL=20260704T035959Z"));
         const auto records = database.previewCalendar(url);
-        QCOMPARE(records.size(), 2);
+        QVERIFY2(records.size() == 2, qPrintable(database.error() + '\n' + QString::fromUtf8(contents)));
         for (const auto &record : records)
             QCOMPARE(record.toMap().value("repeatUntil").toString(), "2026-07-03");
     }

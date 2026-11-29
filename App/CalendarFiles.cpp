@@ -269,8 +269,12 @@ bool EventDatabase::exportCalendar(const QUrl &url)
             uid = record.value("id").toString() + "@younglion.xyz";
         icalcomponent_set_uid(event.get(), uid.toUtf8().constData());
         icalcomponent_set_summary(event.get(), record.value("title").toString().toUtf8().constData());
-        icalcomponent_set_location(event.get(), record.value("location").toString().toUtf8().constData());
-        icalcomponent_set_description(event.get(), record.value("description").toString().toUtf8().constData());
+        const auto location = record.value("location").toString().toUtf8();
+        if (!location.isEmpty())
+            icalcomponent_set_location(event.get(), location.constData());
+        const auto description = record.value("description").toString().toUtf8();
+        if (!description.isEmpty())
+            icalcomponent_set_description(event.get(), description.constData());
         icalcomponent_set_dtstamp(event.get(), icaltime_current_time_with_zone(icaltimezone_get_utc_timezone()));
         setDateTime(event.get(), icalproperty_new_dtstart(dateTime(record, "dateKey", "startMinute")), record);
         setDateTime(event.get(), icalproperty_new_dtend(dateTime(record, "endDateKey", "endMinute")), record);

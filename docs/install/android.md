@@ -1,6 +1,6 @@
 # Android
 
-The published APK targets arm64 phones and tablets with Android 9 or newer. Download the Android arm64 asset from [GitHub Releases](https://github.com/YoungLionOrganization/Calendar/releases/latest). Open it on the device and allow installation from the file manager or browser if Android prompts you.
+Android APKs target arm64 phones and tablets with Android 9 or newer. Choose a version with an Android arm64 asset on [GitHub Releases](https://github.com/YoungLionOrganization/Calendar/releases). Open it on the device and allow installation from the file manager or browser if Android prompts you.
 
 To install from a computer with USB debugging enabled, connect the device and use Android Platform Tools.
 
