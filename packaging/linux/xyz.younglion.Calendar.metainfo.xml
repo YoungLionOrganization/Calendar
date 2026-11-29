@@ -12,6 +12,9 @@
   </description>
   <launchable type="desktop-id">xyz.younglion.Calendar.desktop</launchable>
   <provides><mediatype>text/calendar</mediatype></provides>
-  <releases><release version="0.2.0" date="2026-11-26"/></releases>
+  <releases>
+    <release version="0.2.1" date="2026-11-29"/>
+    <release version="0.2.0" date="2026-11-26"/>
+  </releases>
   <content_rating type="oars-1.1"/>
 </component>

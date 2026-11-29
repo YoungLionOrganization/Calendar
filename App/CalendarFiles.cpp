@@ -6,6 +6,7 @@
 #include <QDateTime>
 #include <QFile>
 #include <QSaveFile>
+#include <QTimeZone>
 #include <memory>
 #include <libical/ical.h>
 #if ICAL_MAJOR_VERSION < 4
@@ -62,6 +63,29 @@ QString repeatName(const QString &rule)
         || frequency == "MONTHLY" || frequency == "YEARLY")
         return frequency.toLower();
     return "none";
+}
+
+QString recurrenceEndDate(const QString &until, const QString &zone)
+{
+    const auto day = QDate::fromString(until.left(8), "yyyyMMdd");
+    const QTimeZone timeZone(zone.toUtf8());
+    if (until.size() == 16 && until.endsWith('Z') && timeZone.isValid()) {
+        const auto time = QTime::fromString(until.mid(9, 6), "hhmmss");
+        const QDateTime utc(day, time, QTimeZone::utc());
+        if (utc.isValid())
+            return utc.toTimeZone(timeZone).date().toString(Qt::ISODate);
+    }
+    return day.toString(Qt::ISODate);
+}
+
+QString recurrenceEndValue(const QDate &day, const QVariantMap &record)
+{
+    if (record.value("allDay").toBool())
+        return day.toString("yyyyMMdd");
+    const QTimeZone zone(record.value("timeZone").toString().toUtf8());
+    if (zone.isValid())
+        return day.endOfDay(zone).toUTC().toString("yyyyMMdd'T'hhmmss'Z'");
+    return day.toString("yyyyMMdd'T235959'");
 }
 
 icaltimetype dateTime(const QVariantMap &record, const char *dayKey, const char *minuteKey)
@@ -154,7 +178,7 @@ QVariantList EventDatabase::decodeCalendar(const QUrl &url)
         QVariantList weekdays;
         for (const auto &part : rule.split(';')) {
             if (part.startsWith("UNTIL="))
-                repeatUntil = QDate::fromString(part.mid(6, 8), "yyyyMMdd").toString(Qt::ISODate);
+                repeatUntil = recurrenceEndDate(part.mid(6), zone);
             if (part.startsWith("BYDAY=")) {
                 const QStringList names = {"MO", "TU", "WE", "TH", "FR", "SA", "SU"};
                 for (const auto &weekday : part.mid(6).split(','))
@@ -256,8 +280,7 @@ bool EventDatabase::exportCalendar(const QUrl &url)
             rule = "FREQ=" + frequency.toUpper();
             const auto until = QDate::fromString(record.value("repeatUntil").toString(), Qt::ISODate);
             if (until.isValid())
-                rule += ";UNTIL=" + until.toString("yyyyMMdd")
-                        + (record.value("allDay").toBool() ? "" : "T235959");
+                rule += ";UNTIL=" + recurrenceEndValue(until, record);
             const QStringList names = {"MO", "TU", "WE", "TH", "FR", "SA", "SU"};
             QStringList days;
             if (frequency == "weekly")

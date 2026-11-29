@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: GPL-3.0-only
 
 cmake_minimum_required(VERSION 3.21.1)
-project(CalendarApp VERSION 0.2.0 LANGUAGES CXX)
+project(CalendarApp VERSION 0.2.1 LANGUAGES CXX)
 
 option(BUILD_QDS_COMPONENTS "Build the bundled Qt Design Studio components" OFF)
 option(LINK_INSIGHT "Link the optional Qt Insight Tracker library" OFF)
@@ -58,6 +58,6 @@ if(ANDROID)
         QT_ANDROID_APP_NAME "YoungLion Calendar"
         QT_ANDROID_MIN_SDK_VERSION 28
         QT_ANDROID_VERSION_NAME "${PROJECT_VERSION}"
-        QT_ANDROID_VERSION_CODE 2
+        QT_ANDROID_VERSION_CODE 3
     )
 endif()

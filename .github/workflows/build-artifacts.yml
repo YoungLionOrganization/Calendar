@@ -10,6 +10,10 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: calendar-build-${{ github.sha }}-${{ inputs.android }}
+  cancel-in-progress: false
+
 env:
   QT_VERSION: '6.10.2'
   NDK_VERSION: '27.2.12479018'
@@ -18,29 +22,48 @@ jobs:
   source:
     name: Source and Arch package
     runs-on: ubuntu-24.04
+    outputs:
+      version: ${{ steps.source.outputs.version }}
     steps:
       - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
       - name: Archive the checked-out commit
+        id: source
+        shell: bash
         run: |
           test "$GITHUB_REF" = refs/heads/main
           version=$(sed -nE 's/^project\(CalendarApp VERSION ([0-9]+\.[0-9]+\.[0-9]+) LANGUAGES CXX\)$/\1/p' CMakeLists.txt)
           test -n "$version"
           test "$(sed -n 's/^pkgver=//p' packaging/arch/PKGBUILD)" = "$version"
+          test "$(sed -n 's/^pkgver=//p' packaging/alpine/APKBUILD)" = "$version"
+          test "$(awk '/^Version:/ {print $2}' packaging/fedora/younglion-calendar.spec)" = "$version"
+          test "$(dpkg-parsechangelog -l packaging/deb/debian/changelog -S Version)" = "$version"
+          grep -F "appVersion: \"$version\"" Calendar/Constants.qml
+          grep -F "<release version=\"$version\"" packaging/linux/xyz.younglion.Calendar.metainfo.xml
+          test -s "docs/releases/v$version.md"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
           mkdir -p dist work
           git archive --format=tar.gz --prefix="younglion-calendar-$version/" -o "dist/younglion-calendar-$version.tar.gz" HEAD
           cp packaging/arch/PKGBUILD dist/*.tar.gz work/
       - name: Build and inspect the native Arch package
+        shell: bash
+        env:
+          VERSION: ${{ steps.source.outputs.version }}
         run: |
-          docker run --rm -v "$PWD/work:/work" archlinux:base-devel bash -euc '
+          docker run --rm -v "$PWD/work:/work" -e VERSION archlinux:base-devel bash -euc '
             pacman -Syu --noconfirm cmake ninja qt6-base qt6-declarative qt6-svg libical
             useradd -m builder
             chown -R builder:builder /work
             cd /work
             runuser -u builder -- env CMAKE_BUILD_PARALLEL_LEVEL=2 makepkg --noconfirm --noprogressbar
-            bsdtar -tf ./*.pkg.tar.zst > files.txt
+            shopt -s nullglob
+            packages=(younglion-calendar-"$VERSION"-*-x86_64.pkg.tar.zst)
+            [[ ${#packages[@]} == 1 ]]
+            bsdtar -tf "${packages[0]}" > files.txt
             grep -Fx usr/bin/CalendarApp files.txt
           '
-          cp work/*.pkg.tar.zst dist/
+          cp work/younglion-calendar-"$VERSION"-*-x86_64.pkg.tar.zst dist/
       - uses: actions/upload-artifact@v7
         with:
           name: release-linux
@@ -53,6 +76,8 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
       - name: Check signing configuration
         env:
           KEYSTORE: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
@@ -122,4 +147,34 @@ jobs:
         with:
           name: release-android
           path: dist/*.apk
+          if-no-files-found: error
+
+  candidate:
+    name: Assemble release candidate
+    needs: [source, android]
+    if: ${{ !cancelled() && needs.source.result == 'success' && (needs.android.result == 'success' || !inputs.android) }}
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: release-linux
+          path: dist
+      - uses: actions/download-artifact@v8
+        if: inputs.android
+        with:
+          name: release-android
+          path: dist
+      - name: Record source and package digests
+        shell: bash
+        env:
+          VERSION: ${{ needs.source.outputs.version }}
+          ANDROID: ${{ inputs.android }}
+        run: |
+          (cd dist && sha256sum -- * > SHA256SUMS && sha256sum -c SHA256SUMS)
+          jq -n --arg source_sha "$GITHUB_SHA" --arg version "$VERSION" --argjson android "$ANDROID" \
+            '{source_sha: $source_sha, version: $version, android: $android}' > dist/candidate.json
+      - uses: actions/upload-artifact@v7
+        with:
+          name: release-candidate
+          path: dist/
           if-no-files-found: error

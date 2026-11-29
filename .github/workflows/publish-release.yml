@@ -12,6 +12,9 @@ on:
         description: Successful Build Release Artifacts run ID
         type: string
         required: true
+      source_sha:
+        description: Optional full commit SHA expected on main
+        type: string
 
 permissions:
   contents: read
@@ -29,15 +32,19 @@ jobs:
       version: ${{ steps.candidate.outputs.version }}
     steps:
       - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
       - name: Verify source, build run and Linux CI
         id: candidate
+        shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
           RUN_ID: ${{ inputs.build_run_id }}
-          MODE: ${{ inputs.mode }}
+          SOURCE_SHA: ${{ inputs.source_sha }}
         run: |
           test "$GITHUB_REF" = refs/heads/main
           [[ "$RUN_ID" =~ ^[0-9]+$ ]]
+          [[ -z "$SOURCE_SHA" || "$SOURCE_SHA" == "$GITHUB_SHA" ]]
           test "$(gh api "repos/$GITHUB_REPOSITORY/branches/main" --jq .commit.sha)" = "$GITHUB_SHA"
           gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID" | jq -e --arg sha "$GITHUB_SHA" --arg repo "$GITHUB_REPOSITORY" '
             .path == ".github/workflows/build-artifacts.yml" and .event == "workflow_dispatch"
@@ -49,22 +56,20 @@ jobs:
           version=$(sed -nE 's/^project\(CalendarApp VERSION ([0-9]+\.[0-9]+\.[0-9]+) LANGUAGES CXX\)$/\1/p' CMakeLists.txt)
           test -n "$version"
           test -s "docs/releases/v$version.md"
-          if [[ "$MODE" == publish ]] && git ls-remote --exit-code origin "refs/tags/v$version"; then
-            echo "Tag v$version already exists. Choose a new version before publishing." >&2
-            exit 1
-          fi
+          tag_ref=$(gh api "repos/$GITHUB_REPOSITORY/git/matching-refs/tags/v$version" \
+            --jq ".[] | select(.ref == \"refs/tags/v$version\") | .ref")
+          test -z "$tag_ref"
           echo "version=$version" >> "$GITHUB_OUTPUT"
       - name: Download and verify artifacts
+        shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
           RUN_ID: ${{ inputs.build_run_id }}
           VERSION: ${{ steps.candidate.outputs.version }}
         run: |
-          gh run download "$RUN_ID" --name release-linux --dir dist
-          android_artifact=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID/artifacts" --jq '[.artifacts[] | select(.name == "release-android" and (.expired | not))] | length')
-          if [[ "$android_artifact" == 1 ]]; then
-            gh run download "$RUN_ID" --name release-android --dir dist
-          fi
+          gh run download "$RUN_ID" --name release-candidate --dir dist
+          jq -e --arg sha "$GITHUB_SHA" --arg version "$VERSION" \
+            '.source_sha == $sha and .version == $version and (.android | type == "boolean")' dist/candidate.json
           source="dist/younglion-calendar-$VERSION.tar.gz"
           test -s "$source"
           git archive --format=tar.gz --prefix="younglion-calendar-$VERSION/" HEAD > expected.tar.gz
@@ -73,11 +78,16 @@ jobs:
           packages=(dist/younglion-calendar-"$VERSION"-*-x86_64.pkg.tar.zst)
           [[ ${#packages[@]} == 1 ]]
           test -s "${packages[0]}"
-          if [[ "$android_artifact" == 1 ]]; then
-            test -s "dist/younglion-calendar-$VERSION-android-arm64.apk"
+          assets=("$(basename "$source")" "$(basename "${packages[0]}")")
+          if [[ $(jq -r .android dist/candidate.json) == true ]]; then
+            apk="younglion-calendar-$VERSION-android-arm64.apk"
+            test -s "dist/$apk"
+            assets+=("$apk")
           fi
-          test "$(find dist -maxdepth 1 -type f | wc -l)" -eq "$((2 + android_artifact))"
-          (cd dist && sha256sum -- * > SHA256SUMS && sha256sum -c SHA256SUMS)
+          test "$(find dist -mindepth 1 -maxdepth 1 | wc -l)" -eq "$((${#assets[@]} + 2))"
+          (cd dist && sha256sum -- "${assets[@]}" | sort > "$RUNNER_TEMP/hashes")
+          sort dist/SHA256SUMS | cmp - "$RUNNER_TEMP/hashes"
+          rm dist/candidate.json
       - uses: actions/upload-artifact@v7
         if: inputs.mode == 'publish'
         with:
@@ -94,11 +104,14 @@ jobs:
       contents: write
     steps:
       - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
       - uses: actions/download-artifact@v8
         with:
           name: validated-release
           path: dist
       - name: Publish after all uploads complete
+        shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ needs.preflight.outputs.version }}
@@ -106,6 +119,15 @@ jobs:
           test "$(gh api "repos/$GITHUB_REPOSITORY/branches/main" --jq .commit.sha)" = "$GITHUB_SHA"
           (cd dist && sha256sum -c SHA256SUMS)
           tag="v$VERSION"
-          gh release create "$tag" --target "$GITHUB_SHA" --title "YoungLion Calendar $VERSION" \
-            --draft --notes-file "docs/releases/$tag.md" dist/*
+          printf 'Verifying release %s at %s\n' "$tag" "$GITHUB_SHA"
+          if ! gh release view "$tag" --json isDraft,targetCommitish > draft.json; then
+            gh release create "$tag" --target "$GITHUB_SHA" --title "YoungLion Calendar $VERSION" \
+              --draft --notes-file "docs/releases/$tag.md"
+            gh release view "$tag" --json isDraft,targetCommitish > draft.json
+          fi
+          jq -e --arg sha "$GITHUB_SHA" '.isDraft and .targetCommitish == $sha' draft.json
+          gh release upload "$tag" dist/* --clobber
+          gh release download "$tag" --pattern '*' --dir uploaded
+          diff -qr dist uploaded
+          test "$(gh api "repos/$GITHUB_REPOSITORY/branches/main" --jq .commit.sha)" = "$GITHUB_SHA"
           gh release edit "$tag" --draft=false --latest

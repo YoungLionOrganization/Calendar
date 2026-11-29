@@ -72,10 +72,7 @@ jobs:
 
           cd /work
           # Amend the copied recipe, without modifying the checked-out repository.
-          printf '\ndepends="$depends %s tzdata"\n' "$wayland" >> APKBUILD
-          if ! grep -q '^url=' APKBUILD; then
-            printf '\nurl="https://github.com/YoungLionOrganization/Calendar"\n' >> APKBUILD
-          fi
+          printf '\ndepends="$depends %s"\n' "$wayland" >> APKBUILD
           # Use only two jobs to keep memory use predictable.
           adduser -D builder
           addgroup builder abuild

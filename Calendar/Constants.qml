@@ -12,7 +12,7 @@ QtObject {
 
     readonly property string appName: "YoungLion Calendar"
     readonly property string appShortName: "Calendar"
-    readonly property string appVersion: "0.2.0"
+    readonly property string appVersion: "0.2.1"
     readonly property string organizationName: "YoungLion"
     readonly property string organizationDomain: "younglion.xyz"
     readonly property string applicationId: "xyz.younglion.Calendar"

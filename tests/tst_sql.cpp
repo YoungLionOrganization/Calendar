@@ -79,6 +79,33 @@ private slots:
         QCOMPARE(database.rowCount(), 3);
     }
 
+    void zonedRecurrenceEndRoundTrips()
+    {
+        QTemporaryDir dir;
+        EventDatabase database(dir.filePath("data.sqlite"), dir.filePath("missing.ini"));
+        QVERIFY2(database.ready(), qPrintable(database.error()));
+        for (const auto &zone : {QString("UTC"), QString("America/New_York")}) {
+            const QVariantMap record = {
+                {"title", zone}, {"dateKey", "2026-07-01"}, {"endDateKey", "2026-07-01"},
+                {"startMinute", 540}, {"endMinute", 600}, {"repeat", "daily"},
+                {"repeatUntil", "2026-07-03"}, {"timeZone", zone}
+            };
+            QVERIFY2(!database.save(record).isEmpty(), qPrintable(database.error()));
+        }
+
+        QFile exported(dir.filePath("export.ics"));
+        const auto url = QUrl::fromLocalFile(exported.fileName());
+        QVERIFY2(database.exportCalendar(url), qPrintable(database.error()));
+        QVERIFY(exported.open(QIODevice::ReadOnly));
+        const auto contents = exported.readAll();
+        QVERIFY(contents.contains("RRULE:FREQ=DAILY;UNTIL=20260703T235959Z"));
+        QVERIFY(contents.contains("RRULE:FREQ=DAILY;UNTIL=20260704T035959Z"));
+        const auto records = database.previewCalendar(url);
+        QCOMPARE(records.size(), 2);
+        for (const auto &record : records)
+            QCOMPARE(record.toMap().value("repeatUntil").toString(), "2026-07-03");
+    }
+
 };
 QTEST_GUILESS_MAIN(DatabaseTest)
 #include "tst_sql.moc"

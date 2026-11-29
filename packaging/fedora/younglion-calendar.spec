@@ -1,5 +1,5 @@
 Name:           younglion-calendar
-Version:        0.2.0
+Version:        0.2.1
 Release:        1%{?dist}
 Summary:        Personal Qt Quick calendar and event planner
 License:        GPL-3.0-only
@@ -11,6 +11,8 @@ BuildRequires:  ninja-build
 BuildRequires:  qt6-qtbase-devel >= 6.8
 BuildRequires:  qt6-qtdeclarative-devel
 BuildRequires:  libical-devel
+BuildRequires:  libical-glib
+BuildRequires:  tzdata
 Requires:       qt6-qtbase
 Requires:       qt6-qtdeclarative
 Requires:       qt6-qtsvg
