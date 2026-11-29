@@ -7,8 +7,8 @@ directory=$2
 expected() {
   printf '%s\n' "$prefix.tar.gz" "$prefix-arch-x86_64.pkg.tar.zst"
   for arch in x86_64 aarch64; do
-    printf '%s\n' "$prefix-debian-13-$arch.deb" "$prefix-ubuntu-26.04-$arch.deb" \\
-      "$prefix-fedora-44-$arch.rpm" "$prefix-alpine-3.23-$arch.apk" "$prefix-alpine-3.23-$arch.rsa.pub" \\
+    printf '%s\n' "$prefix-debian-13-$arch.deb" "$prefix-ubuntu-26.04-$arch.deb" \
+      "$prefix-fedora-44-$arch.rpm" "$prefix-alpine-3.23-$arch.apk" "$prefix-alpine-3.23-$arch.rsa.pub" \
       "$prefix-linux-$arch.flatpak" "$prefix-linux-$arch.AppImage" "$prefix-linux-$arch-portable.tar.gz"
   done
   for arch in x86_64 arm64; do
