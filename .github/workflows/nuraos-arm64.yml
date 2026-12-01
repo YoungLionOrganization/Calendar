@@ -86,10 +86,11 @@ jobs:
           cp "$1" /dist/
 
           su builder -c 'cd /work && abuild checksum && CMAKE_BUILD_PARALLEL_LEVEL=2 abuild'
-          set -- /home/builder/packages/*/aarch64/younglion-calendar-*.apk
-          test "$#" -eq 1
-          package=$1
-          test -s "$package"
+          package=$(find /home/builder/packages -type f -path '*/aarch64/younglion-calendar-*.apk')
+          if [ ! -s "$package" ]; then
+            printf 'Expected exactly one built aarch64 APK, found:\n%s\n' "$package" >&2
+            exit 1
+          fi
           apk add "$package"
           apk info -e younglion-calendar
           readelf -h /usr/bin/CalendarApp | grep -E 'Machine:.*AArch64'
