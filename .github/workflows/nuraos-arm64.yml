@@ -46,6 +46,7 @@ jobs:
             "$version" "$GITHUB_SHA" "$ALPINE_VERSION" > dist/BUILD-INFO.txt
 
       - name: Build, test, sign and inspect Alpine package
+        id: build
         shell: bash
         run: |
           set -euo pipefail
@@ -85,19 +86,35 @@ jobs:
           cp "$1" /dist/
 
           su builder -c 'cd /work && abuild checksum && CMAKE_BUILD_PARALLEL_LEVEL=2 abuild'
-          package=$(find /home/builder/packages -type f -name 'younglion-calendar-*.apk' -print -quit)
-          test -n "$package"
-          test -s "$package"
+          package=$(find /home/builder/packages -type f -path '*/aarch64/younglion-calendar-*.apk')
+          if [ ! -s "$package" ]; then
+            printf 'Expected exactly one built aarch64 APK, found:\n%s\n' "$package" >&2
+            exit 1
+          fi
           apk add "$package"
           apk info -e younglion-calendar
           readelf -h /usr/bin/CalendarApp | grep -E 'Machine:.*AArch64'
           test -f /usr/share/applications/xyz.younglion.Calendar.desktop
           test -f /usr/share/icons/hicolor/scalable/apps/xyz.younglion.Calendar.svg
+          QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software timeout 30 CalendarApp --smoke-test
+          apk del younglion-calendar
+          test ! -e /usr/bin/CalendarApp
           name=$(basename "$package" .apk)
           cp "$package" "/dist/$name-nuraos-alpine-$ALPINE_VERSION-aarch64.apk"
           apk info -v qt6-qtbase qt6-qtdeclarative >> /dist/BUILD-INFO.txt
           ALPINE
+          shopt -s nullglob
+          packages=(dist/*.apk)
+          test "${#packages[@]}" -eq 1
+          printf 'package=%s\n' "${packages[0]}" >> "$GITHUB_OUTPUT"
           (cd dist && sha256sum -- *.apk *.rsa.pub BUILD-INFO.txt > SHA256SUMS && sha256sum -c SHA256SUMS)
+
+      - name: Validate embedded APK architecture
+        uses: YoungLionOrganization/github-release-template/.github/actions/linux-package-validation@b17631f729768d1032a8321fcbc6b0cecb576bf0
+        with:
+          package: ${{ steps.build.outputs.package }}
+          format: apk
+          architecture: aarch64
 
       - name: Upload NuraOS package
         uses: actions/upload-artifact@v7

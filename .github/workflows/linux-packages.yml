@@ -115,6 +115,12 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y libical-dev libxcb-cursor0 libgl-dev xvfb xauth
           bash packaging/release/linux-portable.sh
+      - name: Verify AppImage architecture
+        uses: YoungLionOrganization/github-release-template/.github/actions/linux-package-validation@affafbd67ef0e45848e1ae334f63bc547d486f1f
+        with:
+          package: dist/younglion-calendar-${{ inputs.version }}-linux-${{ matrix.arch }}.AppImage
+          format: appimage
+          architecture: ${{ matrix.arch }}
       - uses: actions/upload-artifact@v7
         with:
           name: calendar-package-portable-${{ matrix.arch }}
